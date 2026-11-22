@@ -1,18 +1,22 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
+# Установленные зависимости и сборка
+node_modules/
+dist/
 
-# Other files and folders
-.settings/
+# Локальное окружение (пример должен содержать только вымышленные значения)
+.env
+.env.*
+!.env.example
+*.local
 
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
+# Секретные ключи и учётные данные
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# Логи и локальные артефакты
+*.log
+/PNG-to-PDF-documents*.zip
+/qa-assets/
