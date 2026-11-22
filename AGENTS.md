@@ -2,7 +2,7 @@
 
 ## Перед изменениями
 
-- Рабочая папка: `C:\Users\ASUS\Downloads\ux`.
+- Рабочая папка: `C:\Users\ASUS\Downloads\ux\ux`.
 - Читать `PRD.md`; перед изменениями интерфейса также `DESIGN.md`.
 - Читать относящиеся к задаче планы, на которые ссылается PRD.
 - Проверять текущий код: `src.jsx`, `style.css` и `package.json`.
@@ -14,7 +14,7 @@
 Из PowerShell:
 
 ```powershell
-Set-Location 'C:\Users\ASUS\Downloads\ux'
+Set-Location 'C:\Users\ASUS\Downloads\ux\ux'
 pnpm dev --port 5173 --strictPort
 ```
 
@@ -59,3 +59,13 @@ pnpm dev --port 5173 --strictPort
 - Обновлять статус соответствующего плана и результаты проверок.
 - Сохранять историю, но не оставлять устаревший статус текущим.
 - Обновлять `AGENTS.md` при изменении команд, путей или правил работы.
+
+## Supabase (текущий этап)
+
+- Перед изменениями Auth/хранения читать SUPABASE-SETUP.md и SUPABASE-PLAN-01.md. Активный интерфейс CloudAccount.jsx, сервис cloud.js. Mock-файлы не используются, старые данные не удалять.
+- Настройки только VITE_SUPABASE_URL и VITE_SUPABASE_PUBLISHABLE_KEY. Никогда не добавлять secret/service_role/SMTP-пароли в клиент или Git.
+- SQL и Edge Function находятся в supabase/. До живой проверки не заявлять, что RLS/OTP/Cron работают. Закрытая регистрация, лимит 100000000 байт, срок 30 суток.
+
+- Актуальный способ входа: закрытый email + пароль, signInWithPassword; старые разделы OTP/mock являются историей. Пароли не записывать в код, документы или логи. Тестовых пользователей владелец создаёт через Authentication с Auto confirm user.
+
+- Регистрация и восстановление: читать AUTH-REGISTRATION-RECOVERY-PLAN-01.md. Выбрана регистрация по приглашению владельца через Dashboard; публичная регистрация отключена. AuthDialog.jsx содержит формы, CloudAccount.jsx обрабатывает invite callback и PASSWORD_RECOVERY после initialize(); cloud.js включает detectSessionInUrl. Не считать письмо доставленным по одному ответу API. SMTP и реальные письма пока не проверены. Пароль приглашённый пользователь задаёт сам; секретные Admin API не добавлять в клиент.

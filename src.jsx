@@ -5,8 +5,8 @@ import {zipSync} from 'fflate';
 import {MantineProvider,createTheme,Paper,Button,FileButton,Radio,Progress,Loader,Alert,Title,Text,Image,Stack,Group} from '@mantine/core';
 import '@mantine/core/styles.css';
 import './style.css';
-import {MockAccount,readSession} from './MockAccount.jsx';
-import {saveResult} from './mock-storage.js';
+import {CloudAccount} from './CloudAccount.jsx';
+import {saveCloudResult} from './cloud.js';
 const theme=createTheme({fontFamily:'Arial, sans-serif',defaultRadius:0,headings:{fontFamily:'Arial, sans-serif',fontWeight:'400'},spacing:{xs:'4px',sm:'8px',md:'16px',lg:'24px',xl:'32px'},components:{Button:Button.extend({defaultProps:{variant:'filled',radius:'xl',color:'dark'}}),Paper:Paper.extend({defaultProps:{withBorder:true,shadow:'none'}})}});
 function readMode(){try{const value=localStorage.getItem('png-pdf-mode');return value==='separate'?'separate':'merged';}catch{return 'merged';}}
 const pause=()=>new Promise(r=>setTimeout(r,0));
@@ -18,7 +18,7 @@ async function inspect(file){
 }
 function download(bytes,name,type){const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function App(){
- const [signedIn,setSignedIn]=useState(readSession),[revision,setRevision]=useState(0);
+ const [user,setUser]=useState(null),[revision,setRevision]=useState(0),[pendingResult,setPendingResult]=useState(null);
  const [items,setItems]=useState([]),[mode,setMode]=useState(readMode),[phase,setPhase]=useState('idle');
  const [uploadStatus,setUploadStatus]=useState(''),[uploadErrors,setUploadErrors]=useState([]),[status,setStatus]=useState(''),[errors,setErrors]=useState([]);
  const [progress,setProgress]=useState(0),[check,setCheck]=useState({current:0,total:0}),[drag,setDrag]=useState(false);
@@ -58,12 +58,24 @@ function App(){
    const type=merged?'application/pdf':'application/zip';
    const bytes=merged?await merged.save():zipSync(entries,{level:0});
    download(bytes,name,type);
-   if(signedIn){try{await saveResult(new Blob([bytes],{type}),name);setRevision(v=>v+1);}catch{setErrors(['Файл передан браузеру для скачивания, но копия в демо-аккаунте не сохранена. Возможно, хранилище недоступно или заполнено.']);}}
-   setStatus(`Готово. ${name} передан браузеру для скачивания.`);
+   setPendingResult(null);
+   if(user){
+    const result={requestId:crypto.randomUUID(),blob:new Blob([bytes],{type}),name,mode,imageCount:items.length,userId:user.id};
+    setStatus('Файл передан браузеру. Сохраняем в аккаунте…');
+    try{await saveCloudResult(result.blob,result.name,result.mode,result.imageCount,result.userId,result.requestId);setRevision(v=>v+1);setStatus(`Готово. ${name} сохранён в аккаунте и передан браузеру.`);}
+    catch{setPendingResult(result);setErrors(['Облачное сохранение не подтверждено. Локальная копия доступна; изображения и результат сохранены в памяти.']);setStatus('Повторите сохранение после восстановления соединения.');}
+   }else setStatus(`Готово. ${name} передан браузеру для скачивания.`);
   }catch(error){setErrors([`${error.message||'Не удалось создать PDF.'} Удалите часть изображений и повторите попытку.`]);setStatus('Обработка остановлена. Список изображений сохранён.');}
   finally{lock.current=false;setPhase('idle');}
  }
- return <main><Stack gap="lg"><MockAccount signedIn={signedIn} onSession={setSignedIn} busy={busy} revision={revision} download={download}/><header><Title order={1} className="brand">PNG → PDF</Title><Text>Объедините изображения в PDF или сохраните каждое отдельно.</Text><Text className="muted">Файлы обрабатываются в вашем браузере и никуда не отправляются.</Text></header>
+ async function retrySave(){
+  if(lock.current||!pendingResult||user?.id!==pendingResult.userId)return;
+  lock.current=true;setPhase('packing');setErrors([]);setStatus('Повторяем сохранение в аккаунте…');
+  try{await saveCloudResult(pendingResult.blob,pendingResult.name,pendingResult.mode,pendingResult.imageCount,pendingResult.userId,pendingResult.requestId);setRevision(v=>v+1);setPendingResult(null);setStatus('Готово. Файл сохранён в аккаунте.');}
+  catch{setErrors(['Сохранение не подтверждено. Результат остаётся в памяти — попробуйте снова.']);setStatus('Не удалось сохранить в аккаунте.');}
+  finally{lock.current=false;setPhase('idle');}
+ }
+ return <main><Stack gap="lg"><CloudAccount user={user} onUser={setUser} busy={busy} revision={revision} download={download}/><header><Title order={1} className="brand">PNG → PDF</Title><Text>Объедините изображения в PDF или сохраните каждое отдельно.</Text><Text className="muted">Исходные PNG обрабатываются в браузере. После входа готовые PDF/ZIP отправляются в ваше облачное хранилище.</Text></header>
  <Paper component="section" className={`drop ${drag?'active':''}`} onDragOver={e=>{e.preventDefault();if(!busy)setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);if(!busy)upload(Array.from(e.dataTransfer.files));}}>
  <Stack gap="md" align="center"><Text>{busy?'Загрузка временно недоступна — дождитесь завершения обработки':'Перетащите сюда PNG'}</Text><FileButton resetRef={resetInput} onChange={files=>upload(files)} accept="image/png,.png" multiple disabled={busy}>{props=><Button {...props} disabled={busy}>Выбрать PNG</Button>}</FileButton>
  <Text className="muted">{items.length?'Новые файлы добавятся к списку':'Можно выбрать несколько файлов'} • до 20 изображений</Text>
@@ -74,6 +86,7 @@ function App(){
  <Paper component="section"><Stack gap="md"><Radio.Group label="Режим конвертации" value={mode} onChange={changeMode}><Stack gap="md" mt="md"><Radio disabled={busy} value="merged" label={<>Один PDF <Text component="span" className="muted">— каждое изображение на своей странице</Text></>}/><Radio disabled={busy} value="separate" label={<>Отдельные PDF <Text component="span" className="muted">— скачать одним ZIP-архивом</Text></>}/></Stack></Radio.Group><Text className="muted">Страницы по размеру изображений, без полей и обрезки. Прозрачность заменяется белым фоном.</Text>
  <Button className="primary" variant="filled" disabled={busy||!items.length} onClick={convert}>{phase==='checking'?'Проверка файлов…':phase==='converting'?'Создаём PDF…':phase==='packing'?'Подготовка скачивания…':mode==='merged'?'Скачать PDF':'Скачать ZIP'}</Button>{!items.length&&<Text className="muted">Добавьте хотя бы одно PNG.</Text>}
  <div role="status" aria-live="polite">{status&&(status.startsWith('Готово.')?<Alert className="success-message">{status}</Alert>:<Group gap="sm">{phase==='packing'&&<Loader size="sm" color="#20211E"/>}<Text>{status}</Text></Group>)}{phase==='converting'&&<Progress aria-label="Создание PDF" value={progress/items.length*100}/>}</div>{errors.length>0&&<Alert role="alert" className="error-message">{errors.map((error,i)=><Text key={i}>{error}</Text>)}</Alert>}</Stack></Paper>
+ {pendingResult&&<Paper component="section"><Text>Не подтверждено сохранение {pendingResult.name}. Повторная попытка сохраняет этот результат, даже если список PNG изменён. Обновление страницы очистит несохранённую копию.</Text><Button disabled={busy||user?.id!==pendingResult.userId} onClick={retrySave}>Повторить сохранение</Button>{user?.id!==pendingResult.userId&&<Text>Для повторной попытки войдите в исходный аккаунт.</Text>}</Paper>}
  <Text component="footer" className="muted">После обновления или закрытия страницы список очищается.</Text></Stack></main>;
 }
 createRoot(document.getElementById('root')).render(<MantineProvider theme={theme} forceColorScheme="light"><App/></MantineProvider>);

@@ -1,0 +1,3 @@
+# Run only after creating Vault secrets cleanup_url and cleanup_secret.
+# cleanup_url: https://PROJECT.supabase.co/functions/v1/cleanup-results
+# cleanup_secret: same value as Edge Function CLEANUP_SECRET

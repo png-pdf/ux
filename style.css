@@ -7,3 +7,5 @@
 .mantine-Button-root:not(:disabled){color:var(--ink);background:var(--lemon)}.mantine-Button-root:hover:not(:disabled){color:var(--ink);background:#e7f035}.mantine-Button-root:active:not(:disabled){color:var(--ink);background:#e7f035}
 
 .account-bar{flex-wrap:wrap}.saved-files{padding:0;list-style:none}.saved-files li{display:flex;gap:16px;align-items:center;border-top:1px solid var(--line);padding:16px 0}.mantine-Modal-content{border:1px solid var(--line);box-shadow:none;border-radius:0}.mantine-TextInput-input{border:1px solid var(--control);border-radius:4px;min-height:44px}.mantine-Modal-close{background:var(--lemon);color:var(--ink);border:1px solid var(--control);border-radius:999px;min-width:44px;min-height:44px}@media(max-width:600px){.saved-files li{flex-wrap:wrap}}
+
+.mantine-PasswordInput-input{border:1px solid var(--control);border-radius:4px;min-height:44px}.mantine-PasswordInput-innerInput{min-height:42px}

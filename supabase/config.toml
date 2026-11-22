@@ -1,0 +1,2 @@
+[functions.cleanup-results]
+verify_jwt = false

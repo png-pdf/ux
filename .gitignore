@@ -20,3 +20,8 @@ credentials/
 *.log
 /PNG-to-PDF-documents*.zip
 /qa-assets/
+
+# Архивы для передачи и локальные каталоги Supabase
+*.zip
+supabase/.temp/
+supabase/.branches/
