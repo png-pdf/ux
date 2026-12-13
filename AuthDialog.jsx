@@ -20,7 +20,8 @@ export function AuthDialog({opened,onClose,mode,setMode,busy,onNotice,linkError=
   setWorking(true);
   try{
    if(forgot){
-    const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/?auth=recovery`});
+    const redirectTo=new URL(`${import.meta.env.BASE_URL}?auth=recovery`,window.location.origin).href;
+    const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo});
     if(error)throw error;
     setMessage('Если аккаунт с этим email существует, вы получите письмо со ссылкой для восстановления. Проверьте также папку «Спам».');
    }else if(reset){
