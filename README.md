@@ -2,6 +2,10 @@
 
 # PNG → PDF
 
+Сайт: https://png-pdf.github.io/ux/ · Код: https://github.com/png-pdf/ux
+
+Публикация 13.12.2026: GitHub Pages через Actions, ветка main, base /ux/. Настройки и фактические проверки: PUBLISH-PLAN-01.md. Вход на новом домене требует отдельной сессии.
+
 Личный конвертер PNG в PDF на React + Vite и Mantine. До 20 PNG: один PDF или отдельные PDF в ZIP. Страницы соответствуют размерам изображений, прозрачность получает белый фон.
 
 ## Запуск

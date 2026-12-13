@@ -54,6 +54,8 @@ pnpm dev --port 5173 --strictPort
 
 ## Документация
 
+- Публикация: читать PUBLISH-PLAN-01.md. Git remote https://github.com/png-pdf/ux.git, сайт https://png-pdf.github.io/ux/. GitHub Pages использует main, GitHub Actions и base /ux/. Пароли и серверные секреты в Actions variables не добавлять; только VITE_SUPABASE_URL и VITE_SUPABASE_PUBLISHABLE_KEY. Не путать проверки на localhost и опубликованном origin.
+
 - При согласованном изменении поведения обновлять требования `PRD.md`.
 - При изменении оформления обновлять `DESIGN.md`.
 - Обновлять статус соответствующего плана и результаты проверок.
