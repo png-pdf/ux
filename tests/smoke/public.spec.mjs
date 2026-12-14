@@ -28,6 +28,7 @@ async function download(page,button){
  const chunks=[];for await(const chunk of stream)chunks.push(chunk);return Buffer.concat(chunks);
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+function diagnose(value){test.info().annotations.push({type:'smoke-diagnostic',description:value});}
 
 test('01 — Публичная страница и пустое состояние',async({page})=>{
  await test.step('Открыть HTTPS-страницу → заголовок и гостевой режим',async()=>{await open(page);});
@@ -61,17 +62,31 @@ test('02 — Гость: два PNG → читаемый общий PDF',async({
 
 test('03 — Тестовый аккаунт: вход, сохранение, обновление и выход',async({page})=>{
  test.skip(!email||!password,'Both smoke account environment variables are required.');
- let initialCount,localBytes;
+ let initialCount,localBytes,listing;
  await test.step('Открыть опубликованный конвертер',async()=>{await open(page);});
- await test.step('Войти отдельным аккаунтом → форма закрыта, возврат в /ux/',async()=>{
+ await test.step('Войти отдельным аккаунтом → сервер принимает email и пароль',async()=>{
   await page.getByRole('button',{name:'Войти',exact:true}).click();
   const dialog=page.getByRole('dialog');
-  const listing=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/rest/v1/conversion_results').catch(()=>null);
+  listing=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/rest/v1/conversion_results').catch(()=>null);
+  const authorization=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/auth/v1/token').catch(()=>null);
   await dialog.getByLabel(/^Email/).fill(email);
   await dialog.getByLabel(/^Пароль/).fill(password);
   await dialog.getByRole('button',{name:'Войти',exact:true}).click();
+  const response=await authorization;
+  if(!response){diagnose('auth-no-response');throw Error('Authentication response missing');}
+  let code=response.ok()?'ok':'other';
+  if(!response.ok()){
+   const body=await response.json().catch(()=>({}));
+   const known=['invalid_credentials','email_not_confirmed','over_request_rate_limit','over_email_send_rate_limit','user_banned','validation_failed','unexpected_failure'];
+   const candidate=body.error_code||body.code;
+   if(known.includes(candidate))code=candidate;
+  }
+  diagnose(`auth-http-${response.status()}-${code}`);
+  expect(response.ok()).toBe(true);
+ });
+ await test.step('Вход завершён → форма закрыта, возврат в /ux/ и облачный список',async()=>{
   await expect(page.getByRole('button',{name:'Выйти',exact:true})).toBeVisible();
-  await expect(dialog).toBeHidden();await expect(page).toHaveURL(base);
+  await expect(page.getByRole('dialog')).toBeHidden();await expect(page).toHaveURL(base);
   const response=await listing;expect(response).not.toBeNull();expect(response.ok()).toBe(true);
   initialCount=(await response.json()).length;
   await expect(page.locator('.saved-files > li')).toHaveCount(initialCount);

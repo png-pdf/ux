@@ -100,8 +100,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Install smoke browser
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Check preinstalled smoke browser
+        run: google-chrome --version
       - name: Run smoke on deployed version
         env:
           SMOKE_BASE_URL: ${{ needs.deploy.outputs.page_url }}

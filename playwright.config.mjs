@@ -1,6 +1,6 @@
 import {defineConfig} from '@playwright/test';
 import {smokeSettings} from './scripts/smoke-settings.mjs';
-const {baseURL,isCI}=smokeSettings();
+const {baseURL}=smokeSettings();
 export default defineConfig({
  testDir:'./tests/smoke',testMatch:'*.spec.mjs',
  fullyParallel:false,workers:1,retries:0,timeout:60000,
@@ -9,7 +9,7 @@ export default defineConfig({
  reporter:[['./tests/smoke/safe-reporter.mjs']],
  use:{
   baseURL,
-  browserName:'chromium',channel:isCI?undefined:'chrome',headless:true,
+  browserName:'chromium',channel:'chrome',headless:true,
   viewport:{width:1280,height:900},locale:'ru-RU',
   acceptDownloads:true,ignoreHTTPSErrors:false,
   trace:'off',screenshot:'off',video:'off',
