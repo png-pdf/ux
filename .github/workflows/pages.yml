@@ -60,6 +60,8 @@ jobs:
     name: Publish Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: checks
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -74,3 +76,44 @@ jobs:
       - name: Publish Pages
         id: deployment
         uses: actions/deploy-pages@v4
+  smoke:
+    name: Smoke published site
+    needs: deploy
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment:
+      name: production-smoke
+      url: ${{ needs.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install smoke browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run smoke on deployed version
+        env:
+          SMOKE_BASE_URL: ${{ needs.deploy.outputs.page_url }}
+          SMOKE_EXPECTED_SHA: ${{ github.sha }}
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+        run: pnpm test:smoke
+      - name: Upload safe smoke report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: smoke-report-${{ github.run_id }}
+          path: playwright-report/
+          if-no-files-found: warn
+          retention-days: 7

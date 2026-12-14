@@ -1,5 +1,30 @@
 # Проверки PR и выпуск GitHub Pages
 
+## Smoke после deploy — подготовлено 14.12.2026
+
+По отдельному поручению добавлена задача `Smoke published site`: checks → deploy → smoke. После проверки окружения владелец отдельно поручил агенту push и наблюдение всей цепочки; этот раздел описывает подготовку, актуальный результат подтверждается по Actions. Предыдущий успешный удалённый запуск ниже не включал smoke.
+
+deploy экспортирует page_url, smoke получает его через needs.deploy.outputs.page_url. SMOKE_EXPECTED_SHA = github.sha; до действий на сайте Playwright ждёт совпадения /ux/version.json с этим SHA до 45 секунд. Допустим только текущий HTTPS-хост/путь проекта, произвольный адрес не принимается. Секреты не отправляются на другой адрес из ошибочного output. В main весь workflow сериализован, включая smoke.
+
+Окружение **production-smoke** создано агентом через GitHub API 14.12.2026 по отдельному поручению. После добавления секретов владельцем выполнена повторная read-only сверка: присутствуют оба имени **SMOKE_TEST_EMAIL** и **SMOKE_TEST_PASSWORD**, отсутствующих нет. Единственная разрешённая ветка **main**, теги не разрешены; required reviewers нет, wait timer=0. Использован существующий доступ Git только в памяти, токен не выводился/не сохранялся. Значения секретов не запрашивались; их правильность подтвердит только будущий авторизованный CI-прогон. Настройки при повторной сверке не менялись, push не выполнялся.
+
+Для последующей замены секретов владелец открывает [Settings → Environments](https://github.com/png-pdf/ux/settings/environments) → **production-smoke** → **Environment secrets**. Оба секрета уже добавлены (не Variables):
+
+- `SMOKE_TEST_EMAIL` — email отдельного тестового аккаунта рабочего Supabase;
+- `SMOKE_TEST_PASSWORD` — пароль этого аккаунта.
+
+Аккаунт должен уже существовать и уметь входить по паролю; обычных пользовательских прав достаточно. Не использовать аккаунт с личными данными, service_role/secret/API/SMTP-ключи не нужны. В workflow значения передаются только через env шага `Run smoke on deployed version`, не сборке, checkout, установке зависимостей/браузера или загрузке отчёта. Если секрет отсутствует, runner завершает CI с кодом 1 до браузера, без вывода значения; локальный пропуск auth без переменных сохранён.
+
+Публикация остаётся в **github-pages**; тесты используют отдельное **production-smoke**. Если для production-smoke задать required reviewers, выполнение тестов будет ждать одобрения. На PR или при неуспешном/skipped deploy задача smoke не запускается. permissions smoke — только contents:read; новых токенов/PAT не требуется.
+
+Ubuntu устанавливает Chromium командой `pnpm exec playwright install --with-deps chromium`. В CI конфигурация выбирает его, локально остаётся установленный Chrome. Retries=0, три сценария те же, что в [SMOKE-PLAN-01.md](SMOKE-PLAN-01.md). Успешный auth-прогон сохраняет один маленький синтетический PDF в тестовом аккаунте на 30 суток; данные не удаляет.
+
+Результат: Actions → run → **Smoke published site** → **Run smoke on deployed version**; в консоли TEST/STEP/FAILED показывают остановку. После запуска даже при падении загружается безопасный артефакт **smoke-report-RUN_ID** (7 суток), внутри index.html и results.json. Если preflight/установка не позволили создать отчёт, читать лог шага; upload предупреждает об отсутствии файлов. Trace, видео, screenshots, сырые ошибки/сетевые ответы и состояние входа в артефакт не входят.
+
+Падение smoke делает workflow неуспешным, однако deploy уже завершился: сайт остаётся опубликованным, автоматического отката нет. Smoke не назначать обязательным PR-check — на PR он skipped.
+
+Локально проверены 11 утверждений настроек, ожидаемый отказ CI без секретов (exit 1), реальный гостевой smoke с переданными URL/SHA (2 passed/1 skipped), 111 локальных тестов и сборка. Секретов аккаунта в текущей среде нет; авторизованный сценарий и новая задача на Ubuntu/GitHub ещё не проверены. После настройки секретов и push ожидается 3 passed без skipped. Перед коммитом включить все новые smoke-файлы, package.json и pnpm-lock.yaml, не только YAML. Подробнее о механизме — [job outputs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/pass-job-outputs), [Environment secrets](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+
 14.12.2026. Первый удалённый запуск подтверждён: коммит 641528c, [Actions 49300404249](https://github.com/png-pdf/ux/actions/runs/49300404249), Tests and build и Publish Pages — success. Сайт/version.json содержит полный SHA этого коммита, HTML и оба ресурса /ux/assets/ вернули 200 без авторизации. После первоначальной подготовки владелец отдельно поручил агенту отправку; последующие версии проверять по Actions и version.json, как описано ниже.
 
 Репозиторий https://github.com/png-pdf/ux, сайт https://png-pdf.github.io/ux/. Рабочая папка C:\Users\ASUS\Downloads\ux\ux соответствует корню Git, поэтому working-directory в workflow не нужен. Если подставленные в задании [хостинг]/[HTTPS-адрес] означали другой сайт, перед выпуском изменить эти настройки.
@@ -16,7 +41,7 @@
 - Workflow записывает `dist/version.json` через `node scripts/write-build-version.mjs`: только GITHUB_SHA и время сборки. После выпуска https://png-pdf.github.io/ux/version.json должен содержать SHA отправленного коммита. Это проверка доставки версии без изменения интерфейса.
 - Просмотр Pages-сборки локально: `pnpm preview`, открыть указанный сервером адрес с путём /ux/.
 
-В CI Node 24, как в проверенной локальной среде. Vite config в проекте отсутствует: путь задан CLI-параметром. Публикуется только dist, не корень репозитория. VITE_* становятся частью JS клиента. Ни пароли, ни service_role/secret keys, ни .env не нужны для workflow.
+В CI Node 24, как в проверенной локальной среде. Vite config в проекте отсутствует: путь задан CLI-параметром. Публикуется только dist, не корень репозитория. VITE_* становятся частью JS клиента. Сборке/публикации пароли, service_role/secret keys и .env не нужны; пароль отдельного аккаунта используется только новым post-deploy smoke, как описано выше.
 
 ## Цепочка workflow
 
@@ -26,8 +51,9 @@
 2. push в main: те же тесты, проверка наличия двух публичных repository variables, сборка с ними и проверка dist. Только после этого загружается Pages-артефакт.
 3. Publish Pages имеет needs: checks; при провале/отмене проверок выпуск не запускается. Окружение github-pages и pages:write/id-token:write доступны только заданию выпуска.
 4. Сохранён workflow_dispatch: ручной запуск из main также сначала проверяет проект; из другой ветки публикация запрещена условием.
+5. После успешного Publish Pages запускается Smoke published site в production-smoke с URL из deploy и ожидаемым SHA; подробности нового этапа выше.
 
-Новые коммиты PR отменяют старые проверки этого PR. Выпуски main не прерывают уже идущий выпуск. install/test/build работают с contents:read; credentials checkout не сохраняются. Нет pull_request_target, живого RLS, Playwright, smoke, миграций и выпуска Edge Functions.
+Новые коммиты PR отменяют старые проверки этого PR. Выпуски main не прерывают уже идущий выпуск. install/test/build работают с contents:read; credentials checkout не сохраняются. Нет pull_request_target, живого RLS, миграций и выпуска Edge Functions; Playwright smoke — отдельная задача после deploy, не PR-проверка.
 
 ## Настройки владельцем в GitHub
 
@@ -49,6 +75,7 @@
 | Сборка/ресурсы | Build for /ux/ и Check Pages artifact paths; при неверном base или отсутствующем файле job падает |
 | Артефакт main | Страница run → Artifacts → github-pages |
 | Выпуск | Job Publish Pages → Configure Pages / Publish Pages; environment github-pages содержит ссылку выпуска |
+| Smoke | Job Smoke published site → Run smoke on deployed version; Artifacts → smoke-report-RUN_ID → index.html |
 | Сайт | https://png-pdf.github.io/ux/; SHA в /ux/version.json сопоставить с коммитом run; затем вручную проверить загрузку и гостевую конвертацию |
 
 ## Локальные результаты и остаток

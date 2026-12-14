@@ -1,5 +1,19 @@
 # Публикация GitHub Pages
 
+## Smoke после deploy — подготовлено 14.12.2026
+
+Настройка production-smoke подтверждена повторно после ввода владельцем секретов: API показывает оба требуемых имени SMOKE_TEST_EMAIL/SMOKE_TEST_PASSWORD, разрешена только main (без тегов), reviewers нет, wait timer=0. Значения не запрашивались, настройки при проверке не менялись. Правильность credentials проверится только запуском CI; [инструкция](CI-PAGES.md). Push не выполнялся.
+
+По отдельному поручению workflow дополнен задачей Smoke published site после успешного deploy main. URL передаётся из deploy.page_url; version.json сверяется с github.sha. Учётные данные отдельного аккаунта — Environment secrets SMOKE_TEST_EMAIL/SMOKE_TEST_PASSWORD окружения production-smoke, только env шага запуска. Настройки вручную и результаты локальных проверок — [CI-PAGES.md](CI-PAGES.md). В CI нет секретов — ошибка до браузера, локально auth остаётся skipped без env. Следующим поручением владелец разрешил агенту push и проверку checks/deploy/smoke; удалённый результат смотреть в Actions. Предыдущие статусы «не добавлен в CI» ниже описывают локальный этап.
+
+## Smoke — 14.12.2026
+
+После сверки Auth по прямому поручению владельца добавлен и выполнен отдельный Playwright smoke: 2 гостевых проверки успешны, аккаунт skipped из-за отсутствующих env-переменных. pnpm test:smoke, отчёт playwright-report/index.html; [подробности](SMOKE-PLAN-01.md). В CI не добавлен, ручная приёмка аккаунта/писем не заменена. Предыдущая запись «smoke не запускались» ниже относится к моменту сверки настроек до этого прогона.
+
+## Сверка Supabase Auth после выпуска — 14.12.2026
+
+До ручной проверки сайта и smoke-тестов повторно прочитаны настройки рабочего проекта в Dashboard: Site URL = https://png-pdf.github.io/ux/, Redirect URLs содержат точные https://png-pdf.github.io/ux/?auth=invite и https://png-pdf.github.io/ux/?auth=recovery. Локальные http://127.0.0.1:5173/?auth=invite и ?auth=recovery сохранены. Email ENABLED, Google DISABLED; приложение использует signInWithPassword, Google OAuth в коде не подключён. AuthDialog.jsx формирует recovery redirect через import.meta.env.BASE_URL, поэтому опубликованный путь /ux/ сохраняется. Адреса соответствуют выпуску, изменений в настройках не требовалось. Настройки только читались; письма, вход, смена пароля, ручной сценарий сайта и smoke не запускались. Эта сверка не подтверждает доставку писем или полный recovery-сценарий.
+
 ## Проверки и выпуск — 14.12.2026
 
 Первый выпуск нового workflow подтверждён: коммит 641528c, [запуск Actions](https://github.com/png-pdf/ux/actions/runs/49300404249) — success у Tests and build и Publish Pages. Без авторизации получены HTTPS 200 для HTML/JS/CSS; version.json содержит точный SHA 641528c52fececd96fa2342b28306e07ad4a1cb6. Номер текущей версии всегда сверять с version.json: после этой проверки документация может публиковаться последующими коммитами. PR-событие и настройки обязательной проверки ветки отдельно не проверялись.

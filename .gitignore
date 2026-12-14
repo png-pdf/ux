@@ -28,3 +28,7 @@ supabase/.branches/
 
 # Isolated Supabase runtime: local keys, database cache and copied migrations
 /tests/.supabase-rls/
+
+# Smoke artifacts may contain temporary browser output; never commit them.
+/playwright-report/
+/test-results/
