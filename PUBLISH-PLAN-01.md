@@ -1,8 +1,10 @@
 # Публикация GitHub Pages
 
-## Smoke после deploy — подготовлено 14.12.2026
+## Smoke после deploy — успешно 14.12.2026
 
-Настройка production-smoke подтверждена повторно после ввода владельцем секретов: API показывает оба требуемых имени SMOKE_TEST_EMAIL/SMOKE_TEST_PASSWORD, разрешена только main (без тегов), reviewers нет, wait timer=0. Значения не запрашивались, настройки при проверке не менялись. Правильность credentials проверится только запуском CI; [инструкция](CI-PAGES.md). Push не выполнялся.
+Коммиты f3741d6 и e212bbc отправлены по поручению владельца. После исправления подготовки браузера и обновления секретов [run 49366777872, attempt 2](https://github.com/png-pdf/ux/actions/runs/49366777872/attempts/2) успешен: checks/deploy/smoke success, 3 passed/0 skipped. Подтверждены вход, сохранение PDF, сохранность после reload, скачивание тех же байтов и выход. Повторялась только failed smoke-задача, без нового deploy. Значения секретов не показывались. История падений и [артефакт](https://github.com/png-pdf/ux/actions/runs/49366777872/artifacts/16797753941) — SMOKE-PLAN-01.md.
+
+Настройка production-smoke подтверждена повторно после ввода владельцем секретов: API показывает оба требуемых имени SMOKE_TEST_EMAIL/SMOKE_TEST_PASSWORD, разрешена только main (без тегов), reviewers нет, wait timer=0. Значения не запрашивались, настройки при проверке не менялись. Правильность обновлённых credentials подтверждена авторизованным CI attempt 2; [инструкция](CI-PAGES.md). Push не выполнялся.
 
 По отдельному поручению workflow дополнен задачей Smoke published site после успешного deploy main. URL передаётся из deploy.page_url; version.json сверяется с github.sha. Учётные данные отдельного аккаунта — Environment secrets SMOKE_TEST_EMAIL/SMOKE_TEST_PASSWORD окружения production-smoke, только env шага запуска. Настройки вручную и результаты локальных проверок — [CI-PAGES.md](CI-PAGES.md). В CI нет секретов — ошибка до браузера, локально auth остаётся skipped без env. Следующим поручением владелец разрешил агенту push и проверку checks/deploy/smoke; удалённый результат смотреть в Actions. Предыдущие статусы «не добавлен в CI» ниже описывают локальный этап.
 
