@@ -43,7 +43,12 @@ async function pending(actor,{upload=false,size}={}){
 }
 async function ready(actor){const row=await pending(actor,{upload:true});success(await actor.db.rpc('finalize_result',{result_id:row.id}),'Finalize own result');return row;}
 async function downloadOwn(actor,row){
- const response=await actor.db.storage.from(bucket).download(row.object_path);success(response,'Owner download must work, not only foreign denial');
+ const response=await actor.db.storage.from(bucket).download(row.object_path);
+ if(response.error){
+  const control=await admin.storage.from(bucket).download(row.object_path);
+  console.log(`Download diagnostic: adminObjectPresent=${!control.error}, ownerDenied=true`);
+ }
+ success(response,'Owner download must work, not only foreign denial');
  assert.deepEqual(Buffer.from(await response.data.arrayBuffer()),Buffer.from(actor.bytes),'Actual PDF bytes must match');
 }
 async function adminRow(id){const result=await admin.from(table).select('*').eq('id',id).single();success(result,'Admin fixture read');return result.data;}
@@ -55,6 +60,10 @@ async function denyDownload(actor,row){
 
 before(async()=>{
  admin=client(target.service);guest=client(target.anon);
+ const baselineUsers=await admin.auth.admin.listUsers({page:1,perPage:1000});success(baselineUsers,'Read test baseline users');
+ const baselineRows=await admin.from(table).select('id',{count:'exact',head:true});success(baselineRows,'Read test baseline row count');
+ const baselineObjects=await admin.storage.from(bucket).list('',{limit:1000});success(baselineObjects,'Read test baseline bucket root');
+ console.log(`Test baseline counts: users=${baselineUsers.data.users.length}, rows=${baselineRows.count}, rootEntries=${baselineObjects.data.length}`);
  const config=await admin.storage.getBucket(bucket);success(config,'Apply canonical migrations before running RLS tests');
  assert.equal(config.data.public,false,'Bucket must be private');assert.equal(Number(config.data.file_size_limit),100000000,'Bucket limit must match PRD');
  A=await newAccount('a');B=await newAccount('b');A.ready=await ready(A);B.ready=await ready(B);
@@ -67,6 +76,12 @@ after(async()=>{
  if(paths.size)success(await admin.storage.from(bucket).remove([...paths]),'Cleanup own test objects');
  success(await admin.from(table).delete().in('user_id',users),'Cleanup only temporary users results');
  for(const id of users)success(await admin.auth.admin.deleteUser(id),'Cleanup temporary account');
+ const rows=await admin.from(table).select('id').in('user_id',users);success(rows,'Verify fixture rows removed');assert.equal(rows.data.length,0,'No own fixture rows remain');
+ for(const id of users){
+  const account=await admin.auth.admin.getUserById(id);assert.equal(Number(account.error?.status),404,'Temporary user no longer exists');
+  const objects=await admin.storage.from(bucket).list(id,{limit:1000});success(objects,'Verify fixture objects removed');assert.equal(objects.data.length,0,'No own fixture objects remain');
+ }
+ console.log('Cleanup verified: temporary users=0, fixture rows=0, fixture object folders=0');
 });
 
 test('A and B: actual email/password sessions, own PDF creation and byte-identical download',async()=>{
@@ -102,6 +117,19 @@ test('A/B: direct foreign Storage download and signed URL creation denied',async
 
 test('B: spoofed user_id=A insert denied, no row created',async()=>{
  const row=metadata(A);denied(await B.db.from(table).insert(row),'Spoof owner');const check=await admin.from(table).select('id').eq('id',row.id);success(check,'Fixture check');assert.deepEqual(check.data,[]);
+});
+
+test('owner: signed URLs denied while authenticated download still works',async()=>{
+ const checks=[];
+ for(const [label,actor] of [['A',A],['B',B]]){
+  const result=await actor.db.storage.from(bucket).createSignedUrl(actor.ready.object_path,3600);
+  const signedDenied=!!result.error&&result.data===null&&[400,401,403,404].includes(Number(result.error.status??result.error.statusCode));
+  const download=await actor.db.storage.from(bucket).download(actor.ready.object_path);
+  const bytesMatch=!download.error&&Buffer.from(await download.data.arrayBuffer()).equals(Buffer.from(actor.bytes));
+  checks.push({label,signedDenied,bytesMatch});
+  console.log(`Owner ${label}: signedDenied=${signedDenied}, authenticatedDownloadBytesMatch=${bytesMatch}`);
+ }
+ for(const check of checks){assert.equal(check.signedDenied,true,`${check.label}: owner signed URL must be denied with 4xx`);assert.equal(check.bytesMatch,true,`${check.label}: authenticated download must return original PDF bytes`);}
 });
 
 for(const [field,value] of [['status','ready'],['expires_at','2099-01-01T00:00:00Z'],['created_at','2000-01-01T00:00:00Z']]){
