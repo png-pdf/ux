@@ -1,5 +1,7 @@
-name: Deploy GitHub Pages
+name: CI and GitHub Pages
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -7,38 +9,59 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  checks:
+    name: Tests and build
     runs-on: ubuntu-latest
-    environment: github-pages
-    env:
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Node tests
+        run: pnpm test:unit
+      - name: Component tests
+        run: pnpm test:components
       - name: Check public configuration
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           test -n "$VITE_SUPABASE_URL"
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build --base=/ux/
-      - uses: actions/configure-pages@v5
+      - name: Build for /ux/
+        env:
+          # PR builds use dummy public configuration and never access Supabase.
+          VITE_SUPABASE_URL: ${{ github.event_name == 'pull_request' && 'https://ci.example.invalid' || vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ github.event_name == 'pull_request' && 'ci-placeholder' || vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: pnpm build --base=/ux/
+      - name: Check Pages artifact paths
+        run: node scripts/check-pages-build.mjs
+      - name: Write deployed commit marker
+        run: node scripts/write-build-version.mjs
       - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
   deploy:
-    needs: build
+    name: Publish Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
@@ -46,6 +69,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
       - name: Publish Pages
         id: deployment
         uses: actions/deploy-pages@v4

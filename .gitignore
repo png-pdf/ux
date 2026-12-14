@@ -25,3 +25,6 @@ credentials/
 *.zip
 supabase/.temp/
 supabase/.branches/
+
+# Isolated Supabase runtime: local keys, database cache and copied migrations
+/tests/.supabase-rls/

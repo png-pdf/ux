@@ -33,11 +33,12 @@ export function AuthDialog({opened,onClose,mode,setMode,busy,onNotice,linkError=
     setPassword('');onNotice('Вы вошли.');onClose();
    }
   }catch(error){
+   if(!reset&&!forgot)setPassword('');
    if(error?.status===429)setError('Слишком много попыток. Подождите и повторите позже.');
    else if(invite)setError('Не удалось завершить регистрацию. Проверьте требования к паролю и соединение. Если ссылка истекла, обратитесь к владельцу приложения.');
    else if(reset)setError('Не удалось изменить пароль. Проверьте требования к паролю и соединение. Если ссылка истекла, запросите новую.');
    else if(forgot)setError('Не удалось отправить запрос. Проверьте email и соединение, затем повторите.');
-   else {setPassword('');setError('Не удалось войти. Проверьте email и пароль, подтверждение почты и соединение.');}
+   else setError('Не удалось войти. Проверьте email и пароль, подтверждение почты и соединение.');
   }finally{setWorking(false);}
  }
  function close(){if(working)return;onClose();}
