@@ -1,6 +1,6 @@
 # Проверки PR и выпуск GitHub Pages
 
-14.12.2026. Workflow подготовлен и проверен локально. После первоначальной подготовки владелец отдельно поручил агенту отправить готовые изменения и проверить выпуск. Актуальный удалённый результат смотреть в Actions и по version.json, как описано ниже.
+14.12.2026. Первый удалённый запуск подтверждён: коммит 641528c, [Actions 49300404249](https://github.com/png-pdf/ux/actions/runs/49300404249), Tests and build и Publish Pages — success. Сайт/version.json содержит полный SHA этого коммита, HTML и оба ресурса /ux/assets/ вернули 200 без авторизации. После первоначальной подготовки владелец отдельно поручил агенту отправку; последующие версии проверять по Actions и version.json, как описано ниже.
 
 Репозиторий https://github.com/png-pdf/ux, сайт https://png-pdf.github.io/ux/. Рабочая папка C:\Users\ASUS\Downloads\ux\ux соответствует корню Git, поэтому working-directory в workflow не нужен. Если подставленные в задании [хостинг]/[HTTPS-адрес] означали другой сайт, перед выпуском изменить эти настройки.
 
@@ -55,6 +55,6 @@
 
 На этапе подготовки pnpm install --frozen-lockfile успешен; pnpm test — 111/111; pnpm build --base=/ux/ с вымышленной публичной конфигурацией успешен; проверка артефакта нашла два существующих файла /ux/assets/. Прежние предупреждения Mantine/use client и размера пакета сохраняются. Во время этой локальной проверки push/коммит не выполнялись; последующая отправка отдельно разрешена владельцем. Секреты не выводятся.
 
-YAML и условия проверены чтением; полноценная проверка GitHub-синтаксиса и исполнения actions/Ubuntu ещё не выполнена. Доступного локального YAML/actionlint-валидатора нет, зависимости ради него не устанавливались. После push проверить: PR зелёный, Publish Pages skipped; после merge/push main — зелёные checks, затем успешный deploy и сайт по HTTPS. Отдельно проверить, что тестовые файлы, новые scripts и локальные тесты действительно добавлены в коммит: текущая рабочая копия содержит ранее созданные untracked-файлы, они необходимы для CI.
+GitHub принял YAML и успешно выполнил actions/Ubuntu для push main. Зависимости устанавливались из lock-файла, оба набора тестов, сборка, проверка путей и публикация прошли. PR-событие отдельно не запускалось: при первом PR проверить зелёный Tests and build и skipped Publish Pages, затем настроить обязательный check в защите main. Все ранее untracked-модули, тесты и scripts включены в опубликованный коммит. Доступного локального YAML/actionlint-валидатора не было, зависимости ради него не устанавливались.
 
 Основа: [GitHub Pages workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), [обязательные проверки ветки](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule), [setup-node](https://github.com/actions/setup-node).
