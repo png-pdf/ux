@@ -9,15 +9,16 @@ export function CloudAccount({user,onUser,busy,revision,download}){
   if(!supabase)return;
   let alive=true;
   const inviteReturn=authCallback.type==='invite'||authCallback.requested==='invite';
-  const returning=inviteReturn||authCallback.type==='recovery'||authCallback.requested==='recovery';
+  const signupReturn=authCallback.type==='signup'||authCallback.requested==='signup';
+  const returning=signupReturn||inviteReturn||authCallback.type==='recovery'||authCallback.requested==='recovery';
   function setup(id,invite=false){
    if(invite){rememberRecovery(null);rememberInvite(id);}else{rememberInvite(null);rememberRecovery(id);}
    setLinkError('');setMode(invite?'invite':'reset');setOpened(true);
   }
   function cleanCallback(){if(returning||authCallback.hasError)window.history.replaceState(null,'',window.location.pathname);}
   function invalidLink(){
-   setLinkError(inviteReturn?'Приглашение недействительно или истекло. Попросите владельца приложения прислать новую ссылку.':'Ссылка недействительна или истекла. Запросите новое письмо для восстановления.');
-   setMode(inviteReturn?'invite-info':'forgot');setOpened(true);cleanCallback();
+   setLinkError(signupReturn?'Ссылка подтверждения недействительна или истекла. Попробуйте войти, зарегистрироваться повторно или восстановить пароль.':inviteReturn?'Приглашение недействительно или истекло. Попросите владельца приложения прислать новую ссылку.':'Ссылка недействительна или истекла. Запросите новое письмо для восстановления.');
+   setMode(signupReturn?'signup':inviteReturn?'invite-info':'forgot');setOpened(true);cleanCallback();
   }
   const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
    if(!alive)return;
@@ -34,7 +35,11 @@ export function CloudAccount({user,onUser,busy,revision,download}){
    else{
     const id=data.session?.user?.id;
     // initialize() validates the callback session. A query parameter alone cannot start setup.
-    if(returning&&authCallback.hasTokens&&id&&(authCallback.type==='invite'||authCallback.type==='recovery')){setup(id,authCallback.type==='invite');cleanCallback();}
+    if(signupReturn){
+     if(authCallback.type==='signup'&&authCallback.hasTokens&&id){setNotice('Почта подтверждена. Вы вошли в аккаунт.');setLinkError('');setOpened(false);cleanCallback();}
+     else invalidLink();
+    }
+    else if(returning&&authCallback.hasTokens&&id&&(authCallback.type==='invite'||authCallback.type==='recovery')){setup(id,authCallback.type==='invite');cleanCallback();}
     else if(returning)invalidLink();
     else if(hasInvite(id))setup(id,true);
     else if(hasRecovery(id))setup(id);

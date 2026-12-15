@@ -3,8 +3,8 @@ import {afterEach,beforeEach,expect,test,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {MantineProvider} from '@mantine/core';
-const api=vi.hoisted(()=>({login:vi.fn(),reset:vi.fn(),update:vi.fn()}));
-vi.mock('../cloud.js',()=>({supabase:{auth:{signInWithPassword:api.login,resetPasswordForEmail:api.reset,updateUser:api.update}}}));
+const api=vi.hoisted(()=>({login:vi.fn(),reset:vi.fn(),update:vi.fn(),signup:vi.fn(),signOut:vi.fn()}));
+vi.mock('../cloud.js',()=>({supabase:{auth:{signInWithPassword:api.login,resetPasswordForEmail:api.reset,updateUser:api.update,signUp:api.signup,signOut:api.signOut}}}));
 import {AuthDialog} from '../AuthDialog.jsx';
 
 const email='person@example.invalid';
@@ -19,6 +19,7 @@ const open=(mode='login')=>{const notice=vi.fn();render(<MantineProvider env="te
 const field=label=>screen.getByLabelText(new RegExp(`^${label}\\s*\\*?$`),{selector:'input'});
 beforeEach(()=>{
  api.login.mockReset().mockResolvedValue({data:{session:{user:{id:'synthetic-user'}}},error:null});api.reset.mockReset().mockResolvedValue({error:null});api.update.mockReset().mockResolvedValue({error:null});
+ api.signup.mockReset().mockResolvedValue({data:{session:null},error:null});api.signOut.mockReset().mockResolvedValue({error:null});
  sessionStorage.clear();localStorage.clear();window.history.replaceState(null,'','/ux/');
  vi.stubGlobal('fetch',()=>{throw Error('Network forbidden in local auth tests');});
 });
@@ -96,9 +97,20 @@ test('reset error: passwords and setup marker retained for retry, then cleared o
 });
 
 test('mode/close: invitation is info only; switching modes or closing clears login password',async()=>{
- open();await loginFields();await userEvent.click(screen.getByRole('button',{name:'Как зарегистрироваться?'}));
- expect(screen.getByText(/Аккаунт создаётся по приглашению владельца/)).toBeTruthy();expect(screen.queryByLabelText('Email')).toBeNull();
+ open();await loginFields();await userEvent.click(screen.getByRole('button',{name:'Зарегистрироваться',exact:true}));
+ expect(screen.getByText(/Укажите email и придумайте пароль/)).toBeTruthy();expect(field('Email')).toBeTruthy();
  await userEvent.click(screen.getByRole('button',{name:'Вернуться ко входу'}));expect(field('Пароль').value==='').toBe(true);
  await userEvent.type(field('Пароль'),password());await userEvent.keyboard('{Escape}');await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
  await userEvent.click(screen.getByText('Open test dialog'));expect(field('Пароль').value==='').toBe(true);expect(api.login).not.toHaveBeenCalled();expect(api.update).not.toHaveBeenCalled();
 });
+
+for(const base of ['/','/ux/'])test(`signup ${base}: wait for server, confirmation notice, no implicit login`,async()=>{
+ vi.stubEnv('BASE_URL',base);const gate=deferred();api.signup.mockReturnValueOnce(gate.promise);const notice=open('signup');
+ await userEvent.type(field('Email'),email);await newPassword();await userEvent.click(screen.getByRole('button',{name:'Зарегистрироваться',exact:true}));
+ expect(api.signup.mock.calls[0][0].options.emailRedirectTo).toBe(new URL(base+'?auth=signup',window.location.origin).href);
+ expect(screen.queryByText(/Если регистрация доступна/)).toBeNull();fireEvent.submit(field('Email').closest('form'));expect(api.signup).toHaveBeenCalledTimes(1);
+ await act(async()=>gate.resolve({data:{session:null},error:null}));await screen.findByText(/Если регистрация доступна/);expect(notice).not.toHaveBeenCalled();expect(field('Новый пароль').value).toBe('');
+});
+test('signup mismatching passwords: request not sent',async()=>{open('signup');await userEvent.type(field('Email'),email);const p=password();await newPassword(p,p+'x');await userEvent.click(screen.getByRole('button',{name:'Зарегистрироваться',exact:true}));await screen.findByText('Пароли не совпадают.');expect(api.signup).not.toHaveBeenCalled();});
+test('signup error: retain email, clear passwords, permit retry',async()=>{api.signup.mockResolvedValueOnce({error:{status:500}});open('signup');await userEvent.type(field('Email'),email);await newPassword();await userEvent.click(screen.getByRole('button',{name:'Зарегистрироваться',exact:true}));await screen.findByText(/Не удалось зарегистрироваться/);expect(field('Email').value).toBe(email);expect(field('Новый пароль').value).toBe('');await newPassword();await userEvent.click(screen.getByRole('button',{name:'Зарегистрироваться',exact:true}));await screen.findByText(/Если регистрация доступна/);});
+test('signup unexpected session: sign out instead of claiming email verification',async()=>{api.signup.mockResolvedValueOnce({data:{session:{user:{id:'synthetic-user'}}},error:null});open('signup');await userEvent.type(field('Email'),email);await newPassword();await userEvent.click(screen.getByRole('button',{name:'Зарегистрироваться',exact:true}));await screen.findByText(/Не удалось зарегистрироваться/);expect(api.signOut).toHaveBeenCalledWith({scope:'local'});expect(screen.queryByText(/Если регистрация доступна/)).toBeNull();});

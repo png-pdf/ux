@@ -62,3 +62,6 @@ test('logout error: remain signed in, show error, retry available',async()=>{
  await screen.findByText('Не удалось выйти. Проверьте сеть и повторите.');expect(screen.getByText(user.email)).toBeTruthy();expect(screen.getByRole('button',{name:'Выйти'}).disabled).toBe(false);
  await userEvent.click(screen.getByRole('button',{name:'Выйти'}));await waitFor(()=>expect(screen.getByText('Гостевой режим')).toBeTruthy());
 });
+
+test('signup validated callback: confirmed notice, no password setup, clean URL',async()=>{Object.assign(state.callback,{type:'signup',requested:'signup',hasTokens:true});window.history.replaceState(null,'','/ux/?auth=signup#synthetic');open();await screen.findByText('Почта подтверждена. Вы вошли в аккаунт.');expect(screen.queryByRole('dialog')).toBeNull();expect(window.location.search).toBe('');expect(window.location.hash).toBe('');});
+for(const bad of ['query','expired'])test(`signup ${bad}: no confirmation without validated tokens`,async()=>{Object.assign(state.callback,{requested:'signup',type:bad==='expired'?'signup':null,hasTokens:bad==='expired',hasError:bad==='expired'});open();await screen.findByText(/Ссылка подтверждения недействительна/);expect(screen.queryByText('Почта подтверждена. Вы вошли в аккаунт.')).toBeNull();});
